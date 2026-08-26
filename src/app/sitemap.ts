@@ -1,28 +1,33 @@
 import { MetadataRoute } from 'next'
-import { getAllPostSlugs } from '@/lib/wordpress'
+import { getPostsMeta } from '@/lib/wordpress'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://agrcodes.com'
 
-  // Obtener todos los posts
-  const posts = await getAllPostSlugs()
+  // Datos cacheados (`use cache`): el sitemap se prerenderiza y se revalida con ellos.
+  // Se usan las fechas reales de WordPress en lugar de `new Date()` (hora actual), que
+  // no puede leerse durante el prerender.
+  const posts = await getPostsMeta()
 
-  // URLs de posts
   const postUrls = posts.map((post) => ({
     url: `${baseUrl}/posts/${post.slug}`,
-    lastModified: new Date(),
+    lastModified: new Date(post.modifiedISO ?? post.dateISO),
     changeFrequency: 'weekly' as const,
     priority: 0.8,
   }))
 
-  // URLs estáticas
-  const staticUrls = [
+  const latest = postUrls.reduce<Date | undefined>(
+    (max, {lastModified}) => (!max || lastModified > max ? lastModified : max),
+    undefined,
+  )
+
+  const staticUrls: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
-      lastModified: new Date(),
+      ...(latest ? {lastModified: latest} : {}),
       changeFrequency: 'daily' as const,
       priority: 1,
-    }
+    },
   ]
 
   return [...staticUrls, ...postUrls]

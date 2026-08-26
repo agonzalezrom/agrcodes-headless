@@ -20,7 +20,7 @@ A minimalist, fast headless blog: WordPress as the CMS, Next.js 16 + React 19 on
 - **Dark mode** — pure-slate palette, circular reveal via `document.startViewTransition`, no-flash boot script
 - **SEO** — sitemap.xml, robots.ts, RSS feed at `/feed.xml`, JSON-LD `BlogPosting`, Open Graph + Twitter Cards, AIO SEO passthrough
 - **Content pipeline** — HTML sanitization, Code Block Pro normalization with `\n`-preserving copy, KaTeX math, HTML minification, automatic heading-id injection
-- **Performance** — ISR with per-route revalidation, `next/font` with Geist, optimized images
+- **Performance** — Cache Components (`use cache` + `cacheLife`/`cacheTag`, static shells via PPR) and Partial Prefetching for instant navigations, `next/font` with Geist, optimized images
 - **Security** — reCAPTCHA v3 on search and newsletter, server-side token validation, sandboxed dependency install (`.npmrc`)
 
 ---
@@ -77,7 +77,7 @@ Featured images must be served from a hostname whitelisted in `next.config.mjs` 
 
 | Layer | Choice |
 |---|---|
-| Framework | Next.js 16 (App Router, ISR) |
+| Framework | Next.js 16.3 (App Router, Cache Components + Partial Prefetching) |
 | Runtime | React 19 |
 | Language | TypeScript 6 |
 | Styling | Tailwind CSS v4 (CSS-first config) |
@@ -153,6 +153,7 @@ Type scale uses Geist with negative tracking on headings (`-0.022em`), prose at 
 - **Code block copy fidelity**: `processWordPressContent` encodes newlines in the `data-code` attribute as `&#10;` so they survive `minifyHtml`'s `\s{2,}` collapse. The browser re-decodes when `getAttribute` is called, so the clipboard receives properly line-broken code.
 - **No-flash theme**: A tiny synchronous script runs in `<head>` before paint, applying `.dark` to `html` based on `localStorage` (or `prefers-color-scheme` as fallback), so dark-mode users never see a white frame.
 - **View Transitions API**: Theme toggle wraps the className swap in `document.startViewTransition` and animates a circular clip-path from the click coordinates, falling back gracefully on unsupported browsers.
+- **Caching & prefetching**: `cacheComponents` + `partialPrefetching` are on. Every WordPress fetcher in `lib/wordpress.ts` is a `use cache` function with a `cacheLife` profile from `next.config.mjs` (`posts` 5 min, `post` 1 min, `slugs` 1 h — the old ISR intervals) and `cacheTag`s (`wp-posts`, `wp-post:<slug>`) ready for on-demand `revalidateTag`. URL data (`params`/`searchParams`) is awaited inside `<Suspense>` so each route ships a static App Shell; links that take part in shared-element morphs (post cards, `← Blog`, prev/next, palette results) use `prefetch={true}` so the destination content is already in the client cache when the navigation commits — that is what lets the `title-`/`meta-` morphs find their pair.
 
 ---
 

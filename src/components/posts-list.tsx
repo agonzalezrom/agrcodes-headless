@@ -5,11 +5,14 @@ import {Cover} from '@/components/cover'
 import {formatDateShort, getYear, calculateReadingTime} from '@/lib/utils'
 
 interface PostsListProps {
-    currentPage: number
+    searchParams: Promise<{ page?: string }>
     postsPerPage: number
 }
 
-export async function PostsList({currentPage, postsPerPage}: PostsListProps) {
+export async function PostsList({searchParams, postsPerPage}: PostsListProps) {
+    const {page} = await searchParams
+    const currentPage = Number(page) || 1
+
     const [posts, totalPosts] = await Promise.all([
         getPosts(currentPage, postsPerPage),
         getTotalPosts(),
@@ -73,6 +76,7 @@ export async function PostsList({currentPage, postsPerPage}: PostsListProps) {
                         {hasPrevPage ? (
                             <Link
                                 href={currentPage === 2 ? '/' : `/?page=${currentPage - 1}`}
+                                prefetch={true}
                                 className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
                             >
                                 ← Página anterior
@@ -88,6 +92,7 @@ export async function PostsList({currentPage, postsPerPage}: PostsListProps) {
                         {hasNextPage ? (
                             <Link
                                 href={`/?page=${currentPage + 1}`}
+                                prefetch={true}
                                 className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
                             >
                                 Siguiente página →
@@ -115,8 +120,12 @@ function PostCard({slug, title, excerpt, dateISO, content, cover}: PostCardProps
     const readingTime = calculateReadingTime(content)
 
     return (
+        // `prefetch={true}`: con Partial Prefetching el enlace trae también el contenido del post
+        // (cacheado, servido desde el prerender estático), de modo que la navegación se commitea
+        // con el post ya presente y los morphs title-/meta- encuentran su par.
         <Link
             href={`/posts/${slug}`}
+            prefetch={true}
             transitionTypes={['nav-post']}
             className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
         >

@@ -1,16 +1,20 @@
 'use client'
 
 import {useState, useEffect, useRef, useMemo, useCallback} from 'react'
+import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {useGoogleReCaptcha} from 'react-google-recaptcha-v3'
 import type {Post} from '@/types/wordpress'
 import {cn} from '@/lib/utils'
 
+/** Subconjunto de `Post` que la paleta necesita para buscar y mostrar resultados. */
+export type SearchablePost = Pick<Post, 'id' | 'slug' | 'title' | 'excerpt' | 'date' | 'plainTextContent'>
+
 interface CommandPaletteProps {
-    posts: Post[]
+    posts: SearchablePost[]
 }
 
-interface SearchResult extends Post {
+interface SearchResult extends SearchablePost {
     matchScore: number
     matchedField: 'title' | 'excerpt' | 'content'
     highlightedText: string
@@ -250,9 +254,14 @@ export function CommandPalette({posts}: CommandPaletteProps) {
                                         const active = i === validIndex
                                         return (
                                             <li key={r.id} data-index={i}>
-                                                <button
+                                                {/* Enlace con prefetch completo: el post (estático) queda en caché al
+                                                    aparecer en la lista, así que tanto el clic como ↵ (router.push)
+                                                    navegan al instante con el contenido ya presente. */}
+                                                <Link
+                                                    href={`/posts/${r.slug}`}
+                                                    prefetch={true}
                                                     onMouseEnter={() => setSelectedIndex(i)}
-                                                    onClick={() => navigateTo(`/posts/${r.slug}`)}
+                                                    onClick={() => setOpen(false)}
                                                     className={cn(
                                                         'w-full text-left px-4 py-3 transition-colors flex flex-col gap-1',
                                                         active && 'bg-muted',
@@ -269,7 +278,7 @@ export function CommandPalette({posts}: CommandPaletteProps) {
                                                     <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/70 mt-0.5">
                                                         {r.date}
                                                     </span>
-                                                </button>
+                                                </Link>
                                             </li>
                                         )
                                     })}
