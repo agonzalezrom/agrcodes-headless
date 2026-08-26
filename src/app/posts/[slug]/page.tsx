@@ -76,12 +76,10 @@ export default function PostPage({params}: PostPageProps) {
                     aria-label="Navegación principal"
                 >
                     <div className="mx-auto max-w-[1080px] px-6 py-3 flex items-center justify-between">
-                        {/* `prefetch={true}`: el listado de "/" depende de searchParams (URL data), así que el
-                            App Shell compartido no lo incluye; el prefetch por enlace lo resuelve desde caché
-                            para que la vuelta al índice sea instantánea y los morphs encuentren su par. */}
+                        {/* `/` es 100 % estática: su App Shell (prefetch por defecto) ya incluye el listado,
+                            así que la vuelta al índice es instantánea y los morphs encuentran su par. */}
                         <Link
                             href="/"
-                            prefetch={true}
                             transitionTypes={['nav-post']}
                             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
                         >

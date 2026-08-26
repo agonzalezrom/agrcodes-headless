@@ -95,16 +95,18 @@ src/
 ├── app/
 │   ├── api/verify-recaptcha/      # POST: validates reCAPTCHA tokens server-side
 │   ├── feed.xml/                  # RSS 2.0 feed
+│   ├── page/[page]/               # Index pages 2..N (page 1 lives at /, fully static)
 │   ├── posts/[slug]/              # Post detail with TOC + reading progress
 │   ├── globals.css                # Tailwind v4 tokens, prose rules, code blocks, view transitions
 │   ├── layout.tsx                 # Geist font wiring, no-flash theme script, metadata
-│   ├── page.tsx                   # Home: header + grid + footer
+│   ├── page.tsx                   # Home: HomeShell + first page of posts
 │   ├── robots.ts
 │   └── sitemap.ts
 ├── components/
 │   ├── command-palette.tsx        # ⌘K overlay with scored search
 │   ├── cover.tsx                  # Featured image or deterministic mesh-gradient fallback
 │   ├── code-block.tsx             # Client-side enhancements for Code Block Pro
+│   ├── home-shell.tsx             # Index header (palette + theme), hero and footer
 │   ├── newsletter-form.tsx        # Card + inline variants
 │   ├── post-math.tsx              # KaTeX renderer
 │   ├── post-navigation.tsx        # Prev/next chronological links
@@ -153,7 +155,7 @@ Type scale uses Geist with negative tracking on headings (`-0.022em`), prose at 
 - **Code block copy fidelity**: `processWordPressContent` encodes newlines in the `data-code` attribute as `&#10;` so they survive `minifyHtml`'s `\s{2,}` collapse. The browser re-decodes when `getAttribute` is called, so the clipboard receives properly line-broken code.
 - **No-flash theme**: A tiny synchronous script runs in `<head>` before paint, applying `.dark` to `html` based on `localStorage` (or `prefers-color-scheme` as fallback), so dark-mode users never see a white frame.
 - **View Transitions API**: Theme toggle wraps the className swap in `document.startViewTransition` and animates a circular clip-path from the click coordinates, falling back gracefully on unsupported browsers.
-- **Caching & prefetching**: `cacheComponents` + `partialPrefetching` are on. Every WordPress fetcher in `lib/wordpress.ts` is a `use cache` function with a `cacheLife` profile from `next.config.mjs` (`posts` 5 min, `post` 1 min, `slugs` 1 h — the old ISR intervals) and `cacheTag`s (`wp-posts`, `wp-post:<slug>`) ready for on-demand `revalidateTag`. URL data (`params`/`searchParams`) is awaited inside `<Suspense>` so each route ships a static App Shell; links that take part in shared-element morphs (post cards, `← Blog`, prev/next, palette results) use `prefetch={true}` so the destination content is already in the client cache when the navigation commits — that is what lets the `title-`/`meta-` morphs find their pair.
+- **Caching & prefetching**: `cacheComponents` + `partialPrefetching` are on. Every WordPress fetcher in `lib/wordpress.ts` is a `use cache` function with a `cacheLife` profile from `next.config.mjs` (`posts` 5 min, `post` 1 min, `slugs` 1 h — the old ISR intervals) and `cacheTag`s (`wp-posts`, `wp-post:<slug>`) ready for on-demand `revalidateTag`. `/` reads no URL data (pagination lives at `/page/[page]`, old `/?page=N` links redirect), so the whole index — list included — is prerendered and served from the CDN; `params` is awaited inside `<Suspense>` on the other routes so each ships a static App Shell. Links to param-dependent pages that take part in shared-element morphs (post cards, prev/next, palette results, pagination) use `prefetch={true}` so the destination content is already in the client cache when the navigation commits — that is what lets the `title-`/`meta-` morphs find their pair.
 
 ---
 
@@ -163,7 +165,7 @@ Type scale uses Geist with negative tracking on headings (`-0.022em`), prose at 
 - **Fonts** — swap `Geist`/`Geist_Mono` imports in `src/app/layout.tsx` for any `next/font/google` font
 - **Locale** — `formatDate` uses `es-MX`; change to your locale and update `<html lang>` + `openGraph.locale` in `layout.tsx`
 - **Reading width** — `--reading-width` (and the `.prose` max-width) in `globals.css`
-- **Posts per page** — `postsPerPage` in `src/app/page.tsx`
+- **Posts per page** — `POSTS_PER_PAGE` in `src/components/home-shell.tsx`
 
 ---
 

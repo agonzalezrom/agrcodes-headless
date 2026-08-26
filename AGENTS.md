@@ -17,11 +17,12 @@ A minimalist headless blog: WordPress as the CMS, Next.js 16.3 + React 19 on the
 ## Ground rules
 
 - **View transitions are finished work** — the `title-${slug}` / `meta-${slug}` `morph-glide` morphs, the `persistent-nav` share, the `nav-post` transition type and the CSS recipes in `globals.css` took real effort. Do not change `<ViewTransition>` props, their position in the JSX tree, or the `::view-transition-*` rules unless the task is explicitly about animation. Never add a layout-level `<ViewTransition>`.
-- **A morph only plays when the destination renders in the same commit as the navigation** — that is why every link that takes part in a shared-element morph (post cards, pagination, `← Blog`, prev/next, palette results) carries `prefetch={true}`. Keep it when touching those links; without it the navigation commits on the Suspense fallback and the pair never forms.
+- **A morph only plays when the destination renders in the same commit as the navigation** — that is why every link to a param-dependent page that takes part in a shared-element morph (post cards, prev/next, palette results, `/page/N` pagination) carries `prefetch={true}`. Keep it when touching those links; without it the navigation commits on the Suspense fallback and the pair never forms. Links to `/` need nothing: the index is fully static, so its App Shell already contains the list.
+- **`/` must stay free of URL data** — no `searchParams`, no `params`, nothing request-bound. The moment it reads any of them the list becomes a streamed hole and direct loads show the skeleton until WordPress answers. Pagination lives at `/page/[page]` for exactly this reason.
 - **Cache Components is on** (`cacheComponents` + `partialPrefetching` in `next.config.mjs`) — the rules that follow from it:
   - Route segment configs (`revalidate`, `dynamic`, `fetchCache`, `dynamicParams`) are not allowed. Cache lifetimes live in the `cacheLife` profiles of `next.config.mjs` (`posts` 5 min, `post` 1 min, `slugs` 1 h).
   - Data access goes through `src/lib/wordpress.ts`: every fetcher is a `use cache` function with an explicit `cacheLife(...)` and `cacheTag(...)`. Cached functions throw on failure so errors are never cached; the exported wrappers catch and return the old fallbacks (`[]`, `0`, `null`).
-  - URL data (`params`, `searchParams`) is awaited **inside** a `<Suspense>` boundary, never at the top of a page — see `PostContent` in `src/app/posts/[slug]/page.tsx` and `PostsList` in `src/components/posts-list.tsx`. That keeps every route's App Shell URL-independent.
+  - URL data (`params`, `searchParams`) is awaited **inside** a `<Suspense>` boundary, never at the top of a page — see `PostContent` in `src/app/posts/[slug]/page.tsx` and `PaginatedPosts` in `src/app/page/[page]/page.tsx`. That keeps every route's App Shell URL-independent.
   - No `new Date()`, `Date.now()`, `Math.random()` in server code that prerenders. Read the time inside a `use cache` scope, behind `await connection()` (see `src/app/feed.xml/route.ts`), or in a Client Component.
   - `generateStaticParams` must return at least one param; an unreachable WordPress at build time fails the build.
 - **`experimental.viewTransition` is an invalid key in 16.3** — view transitions work in the App Router with no configuration. Do not re-add it.
@@ -57,7 +58,9 @@ A minimalist headless blog: WordPress as the CMS, Next.js 16.3 + React 19 on the
 ## Where things live
 
 ```
-src/app/page.tsx                 # Home: static header/hero + Suspense-wrapped PostsList (reads ?page=)
+src/app/page.tsx                 # Home: HomeShell + page 1 of PostsList, fully static (no URL data)
+src/app/page/[page]/page.tsx     # Index pages 2..N: params behind Suspense; /page/1 redirects to /
+src/components/home-shell.tsx    # Index header (palette + theme), hero, footer; POSTS_PER_PAGE
 src/app/posts/[slug]/page.tsx    # Post: nav in the shell, PostContent behind Suspense + PostSkeleton
 src/app/feed.xml/route.ts        # RSS, request-time via connection()
 src/app/sitemap.ts               # Prerendered from getPostsMeta() (real WordPress dates)
