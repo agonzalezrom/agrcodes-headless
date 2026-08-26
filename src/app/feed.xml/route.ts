@@ -1,8 +1,12 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, connection } from 'next/server'
 import { getPosts } from '@/lib/wordpress'
 import { stripHtml } from '@/lib/utils'
 
 export async function GET() {
+  // Feed dinámico por request (como antes): `connection()` evita el prerender y permite leer
+  // la hora actual para lastBuildDate. Los posts vienen de la caché (`use cache`).
+  await connection()
+
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://agrcodes.com'
   const posts = await getPosts(1, 50) // Top 50 posts para RSS
 

@@ -1,4 +1,4 @@
-import {ViewTransition} from "react"
+import {Suspense, ViewTransition} from "react"
 import Link from "next/link"
 import type {Metadata} from "next"
 import {notFound} from "next/navigation"
@@ -10,16 +10,19 @@ import {ReadingProgress} from "@/components/reading-progress"
 import {TableOfContents} from "@/components/table-of-contents"
 import {PostNavigation} from "@/components/post-navigation"
 import {NewsletterForm} from "@/components/newsletter-form"
+import {PostSkeleton} from "@/components/post-skeleton"
 import {getPostBySlug, getAllPostSlugs, getAdjacentPosts} from "@/lib/wordpress"
 import {calculateReadingTime, formatDate} from "@/lib/utils"
 
-export const revalidate = 60
+interface PostPageProps {
+    params: Promise<{ slug: string }>
+}
 
 export async function generateStaticParams() {
     return await getAllPostSlugs()
 }
 
-export async function generateMetadata({params}: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({params}: PostPageProps): Promise<Metadata> {
     const {slug} = await params
     const post = await getPostBySlug(slug)
 
@@ -64,7 +67,44 @@ export async function generateMetadata({params}: { params: Promise<{ slug: strin
     }
 }
 
-export default async function PostPage({params}: { params: Promise<{ slug: string }> }) {
+export default function PostPage({params}: PostPageProps) {
+    return (
+        <div className="min-h-screen flex flex-col">
+            <ViewTransition name="persistent-nav" share="persistent-nav" default="none">
+                <nav
+                    className="sticky top-0 z-30 backdrop-blur-md bg-background/70 border-b border-border/60"
+                    aria-label="Navegación principal"
+                >
+                    <div className="mx-auto max-w-[1080px] px-6 py-3 flex items-center justify-between">
+                        {/* `prefetch={true}`: el listado de "/" depende de searchParams (URL data), así que el
+                            App Shell compartido no lo incluye; el prefetch por enlace lo resuelve desde caché
+                            para que la vuelta al índice sea instantánea y los morphs encuentren su par. */}
+                        <Link
+                            href="/"
+                            prefetch={true}
+                            transitionTypes={['nav-post']}
+                            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                            <span aria-hidden="true">←</span>
+                            <span>Blog</span>
+                        </Link>
+                        <ThemeToggle/>
+                    </div>
+                </nav>
+            </ViewTransition>
+
+            <main className="flex-1 mx-auto w-full max-w-[1080px] px-6 py-12 md:py-16">
+                {/* `params` (URL data) se resuelve dentro del boundary: la nav queda en el App Shell y el
+                    post (cacheado) llega con el prefetch del enlace o se prerenderiza por generateStaticParams. */}
+                <Suspense fallback={<PostSkeleton/>}>
+                    <PostContent params={params}/>
+                </Suspense>
+            </main>
+        </div>
+    )
+}
+
+async function PostContent({params}: PostPageProps) {
     const {slug} = await params
     const [post, adjacents] = await Promise.all([
         getPostBySlug(slug),
@@ -102,71 +142,21 @@ export default async function PostPage({params}: { params: Promise<{ slug: strin
     const category = post.categories?.[0]
 
     return (
-        <div className="min-h-screen flex flex-col">
+        <>
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd)}}
             />
 
+            {/* Montan junto al contenido: PostMath renderiza una sola vez tras montar. */}
             <CodeBlock/>
             <PostMath/>
             <ReadingProgress/>
 
-            <ViewTransition name="persistent-nav" share="persistent-nav" default="none">
-                <nav
-                    className="sticky top-0 z-30 backdrop-blur-md bg-background/70 border-b border-border/60"
-                    aria-label="Navegación principal"
-                >
-                    <div className="mx-auto max-w-[1080px] px-6 py-3 flex items-center justify-between">
-                        <Link
-                            href="/"
-                            transitionTypes={['nav-post']}
-                            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                            <span aria-hidden="true">←</span>
-                            <span>Blog</span>
-                        </Link>
-                        <ThemeToggle/>
-                    </div>
-                </nav>
-            </ViewTransition>
-
-            <main className="flex-1 mx-auto w-full max-w-[1080px] px-6 py-12 md:py-16">
-                <article>
-                    {post.headings.length > 0 ? (
-                        <div className="xl:grid xl:grid-cols-[minmax(0,680px)_200px] xl:gap-x-12 xl:justify-center">
-                            <div className="mx-auto xl:mx-0 max-w-[680px]">
-                                <PostHeader
-                                    category={category}
-                                    title={post.title}
-                                    slug={slug}
-                                    dateISO={post.dateISO}
-                                    authorName={post.author.name}
-                                    readingTime={readingTime}
-                                />
-                                <ViewTransition enter="content-reveal" default="none">
-                                    <div>
-                                        <div
-                                            className="prose"
-                                            dangerouslySetInnerHTML={{__html: post.content}}
-                                        />
-                                        <PostFooter
-                                            tags={post.tags}
-                                            modifiedDate={modifiedDate}
-                                            previous={adjacents.previous}
-                                            next={adjacents.next}
-                                        />
-                                    </div>
-                                </ViewTransition>
-                            </div>
-                            <aside className="hidden xl:block">
-                                <div className="sticky top-24 mt-24">
-                                    <TableOfContents headings={post.headings}/>
-                                </div>
-                            </aside>
-                        </div>
-                    ) : (
-                        <div className="mx-auto max-w-[680px]">
+            <article>
+                {post.headings.length > 0 ? (
+                    <div className="xl:grid xl:grid-cols-[minmax(0,680px)_200px] xl:gap-x-12 xl:justify-center">
+                        <div className="mx-auto xl:mx-0 max-w-[680px]">
                             <PostHeader
                                 category={category}
                                 title={post.title}
@@ -190,10 +180,40 @@ export default async function PostPage({params}: { params: Promise<{ slug: strin
                                 </div>
                             </ViewTransition>
                         </div>
-                    )}
-                </article>
-            </main>
-        </div>
+                        <aside className="hidden xl:block">
+                            <div className="sticky top-24 mt-24">
+                                <TableOfContents headings={post.headings}/>
+                            </div>
+                        </aside>
+                    </div>
+                ) : (
+                    <div className="mx-auto max-w-[680px]">
+                        <PostHeader
+                            category={category}
+                            title={post.title}
+                            slug={slug}
+                            dateISO={post.dateISO}
+                            authorName={post.author.name}
+                            readingTime={readingTime}
+                        />
+                        <ViewTransition enter="content-reveal" default="none">
+                            <div>
+                                <div
+                                    className="prose"
+                                    dangerouslySetInnerHTML={{__html: post.content}}
+                                />
+                                <PostFooter
+                                    tags={post.tags}
+                                    modifiedDate={modifiedDate}
+                                    previous={adjacents.previous}
+                                    next={adjacents.next}
+                                />
+                            </div>
+                        </ViewTransition>
+                    </div>
+                )}
+            </article>
+        </>
     )
 }
 

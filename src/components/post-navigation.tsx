@@ -33,6 +33,7 @@ function NavLink({post, direction}: { post: PostPreview | null; direction: 'prev
     return (
         <Link
             href={`/posts/${post.slug}`}
+            prefetch={true}
             className={cn(
                 'group block rounded-lg border border-border px-5 py-4 transition-colors hover:border-foreground/30',
                 align

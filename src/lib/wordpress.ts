@@ -1,7 +1,15 @@
 /**
  * WordPress REST API Client
+ *
+ * Capa de datos cacheada con Cache Components: cada fetcher vive en un scope `use cache`
+ * con un perfil `cacheLife` (definido en next.config.mjs, equivalente a los antiguos
+ * `revalidate`) y etiquetas `cacheTag` para invalidación bajo demanda.
+ *
+ * Los fetchers cacheados lanzan en caso de error para que el fallo NO quede en caché;
+ * los wrappers públicos capturan y devuelven el mismo fallback de siempre ([] / 0 / null).
  */
 
+import {cacheLife, cacheTag} from 'next/cache'
 import type {WordPressPost, Post, PostPreview} from '@/types/wordpress'
 import {stripHtml, formatDate, processWordPressContent, extractAndInjectHeadings, decodeEntities} from '@/lib/utils'
 
@@ -9,123 +17,131 @@ const WORDPRESS_API_URL = process.env.NEXT_PUBLIC_WORDPRESS_URL
     ? `${process.env.NEXT_PUBLIC_WORDPRESS_URL}/wp-json/wp/v2`
     : 'https://your-wordpress-site.com/wp-json/wp/v2'
 
+/**
+ * Etiquetas de caché. `revalidateTag(CACHE_TAGS.posts, 'max')` desde un Route Handler
+ * (p. ej. un webhook de WordPress) refresca todo el contenido; `CACHE_TAGS.post(slug)` un post.
+ */
+export const CACHE_TAGS = {
+    posts: 'wp-posts',
+    post: (slug: string) => `wp-post:${slug}`,
+} as const
+
+async function fetchWordPress(path: string): Promise<Response> {
+    const response = await fetch(`${WORDPRESS_API_URL}${path}`)
+
+    if (!response.ok) {
+        throw new Error(`WordPress API error: ${response.status}`)
+    }
+
+    return response
+}
+
+async function fetchTotalPosts(): Promise<number> {
+    'use cache'
+    cacheLife('posts')
+    cacheTag(CACHE_TAGS.posts)
+
+    const response = await fetchWordPress('/posts?per_page=1&status=publish')
+    const total = response.headers.get('X-WP-Total')
+    return total ? parseInt(total, 10) : 0
+}
+
 export async function getTotalPosts(): Promise<number> {
     try {
-        const response = await fetch(
-            `${WORDPRESS_API_URL}/posts?per_page=1&status=publish`,
-            {
-                cache: 'force-cache',
-                next: {revalidate: 300}
-            }
-        )
-
-        if (!response.ok) {
-            throw new Error(`WordPress API error: ${response.status}`)
-        }
-
-        const total = response.headers.get('X-WP-Total')
-        return total ? parseInt(total, 10) : 0
+        return await fetchTotalPosts()
     } catch {
         return 0
     }
 }
 
+async function fetchPosts(page: number, perPage: number): Promise<Post[]> {
+    'use cache'
+    cacheLife('posts')
+    cacheTag(CACHE_TAGS.posts)
+
+    const response = await fetchWordPress(`/posts?_embed&page=${page}&per_page=${perPage}&status=publish`)
+    const posts: WordPressPost[] = await response.json()
+    return posts.map(transformPost)
+}
+
 export async function getPosts(page: number = 1, perPage: number = 10): Promise<Post[]> {
     try {
-        const response = await fetch(
-            `${WORDPRESS_API_URL}/posts?_embed&page=${page}&per_page=${perPage}&status=publish`,
-            {
-                cache: 'force-cache',
-                next: {revalidate: 300}
-            }
-        )
-
-        if (!response.ok) {
-            throw new Error(`WordPress API error: ${response.status}`)
-        }
-
-        const posts: WordPressPost[] = await response.json()
-        return posts.map(transformPost)
+        return await fetchPosts(page, perPage)
     } catch {
         return []
     }
 }
 
+async function fetchPostBySlug(slug: string): Promise<Post | null> {
+    'use cache'
+    cacheLife('post')
+    cacheTag(CACHE_TAGS.posts, CACHE_TAGS.post(slug))
+
+    const response = await fetchWordPress(`/posts?slug=${slug}&_embed`)
+    const posts: WordPressPost[] = await response.json()
+    if (posts.length === 0) return null
+
+    return transformPost(posts[0])
+}
+
 export async function getPostBySlug(slug: string): Promise<Post | null> {
     try {
-        const response = await fetch(
-            `${WORDPRESS_API_URL}/posts?slug=${slug}&_embed`,
-            {
-                cache: 'force-cache',
-                next: {revalidate: 60}
-            }
-        )
-
-        if (!response.ok) {
-            throw new Error(`WordPress API error: ${response.status}`)
-        }
-
-        const posts: WordPressPost[] = await response.json()
-        if (posts.length === 0) return null
-
-        return transformPost(posts[0])
+        return await fetchPostBySlug(slug)
     } catch (error) {
         console.error('Error fetching post by slug:', error)
         return null
     }
 }
 
+async function fetchAllPostSlugs(): Promise<{ slug: string }[]> {
+    'use cache'
+    cacheLife('slugs')
+    cacheTag(CACHE_TAGS.posts)
+
+    const response = await fetchWordPress('/posts?per_page=100&_fields=slug&status=publish')
+    const posts: { slug: string }[] = await response.json()
+    return posts
+}
+
 export async function getAllPostSlugs(): Promise<{ slug: string }[]> {
     try {
-        const response = await fetch(
-            `${WORDPRESS_API_URL}/posts?per_page=100&_fields=slug&status=publish`,
-            {
-                cache: 'force-cache',
-                next: {revalidate: 3600}
-            }
-        )
-
-        if (!response.ok) {
-            throw new Error(`WordPress API error: ${response.status}`)
-        }
-
-        const posts: { slug: string }[] = await response.json()
-        return posts
+        return await fetchAllPostSlugs()
     } catch {
         return []
     }
 }
 
+async function fetchPostsMeta(): Promise<PostPreview[]> {
+    'use cache'
+    cacheLife('posts')
+    cacheTag(CACHE_TAGS.posts)
+
+    const response = await fetchWordPress(
+        '/posts?per_page=100&_fields=id,slug,title,date,modified&orderby=date&order=desc&status=publish'
+    )
+    const posts: Array<{
+        id: number
+        slug: string
+        title: { rendered: string }
+        date: string
+        modified?: string
+    }> = await response.json()
+
+    return posts.map(p => ({
+        id: p.id,
+        slug: p.slug,
+        title: decodeEntities(stripHtml(p.title.rendered)),
+        dateISO: p.date,
+        modifiedISO: p.modified,
+    }))
+}
+
 /**
- * Lista mínima de posts ordenada por fecha (desc) — para neighbors y agrupación.
+ * Lista mínima de posts ordenada por fecha (desc) — para neighbors, sitemap y agrupación.
  */
 export async function getPostsMeta(): Promise<PostPreview[]> {
     try {
-        const response = await fetch(
-            `${WORDPRESS_API_URL}/posts?per_page=100&_fields=id,slug,title,date&orderby=date&order=desc&status=publish`,
-            {
-                cache: 'force-cache',
-                next: {revalidate: 300}
-            }
-        )
-
-        if (!response.ok) {
-            throw new Error(`WordPress API error: ${response.status}`)
-        }
-
-        const posts: Array<{
-            id: number
-            slug: string
-            title: { rendered: string }
-            date: string
-        }> = await response.json()
-
-        return posts.map(p => ({
-            id: p.id,
-            slug: p.slug,
-            title: decodeEntities(stripHtml(p.title.rendered)),
-            dateISO: p.date,
-        }))
+        return await fetchPostsMeta()
     } catch {
         return []
     }

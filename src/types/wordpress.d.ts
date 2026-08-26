@@ -140,4 +140,5 @@ export interface PostPreview {
   slug: string
   title: string
   dateISO: string
+  modifiedISO?: string
 }
