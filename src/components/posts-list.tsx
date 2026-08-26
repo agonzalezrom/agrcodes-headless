@@ -5,14 +5,11 @@ import {Cover} from '@/components/cover'
 import {formatDateShort, getYear, calculateReadingTime} from '@/lib/utils'
 
 interface PostsListProps {
-    searchParams: Promise<{ page?: string }>
+    currentPage: number
     postsPerPage: number
 }
 
-export async function PostsList({searchParams, postsPerPage}: PostsListProps) {
-    const {page} = await searchParams
-    const currentPage = Number(page) || 1
-
+export async function PostsList({currentPage, postsPerPage}: PostsListProps) {
     const [posts, totalPosts] = await Promise.all([
         getPosts(currentPage, postsPerPage),
         getTotalPosts(),
@@ -74,9 +71,11 @@ export async function PostsList({searchParams, postsPerPage}: PostsListProps) {
                 <div className="mt-16 flex items-center justify-between border-t border-border pt-6">
                     <div>
                         {hasPrevPage ? (
+                            // `/` es 100 % estática (su App Shell ya trae el listado); las demás páginas
+                            // leen `params`, así que necesitan prefetch por enlace para ser instantáneas.
                             <Link
-                                href={currentPage === 2 ? '/' : `/?page=${currentPage - 1}`}
-                                prefetch={true}
+                                href={currentPage === 2 ? '/' : `/page/${currentPage - 1}`}
+                                prefetch={currentPage === 2 ? undefined : true}
                                 className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
                             >
                                 ← Página anterior
@@ -91,7 +90,7 @@ export async function PostsList({searchParams, postsPerPage}: PostsListProps) {
                     <div>
                         {hasNextPage ? (
                             <Link
-                                href={`/?page=${currentPage + 1}`}
+                                href={`/page/${currentPage + 1}`}
                                 prefetch={true}
                                 className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
                             >
