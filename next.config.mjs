@@ -17,6 +17,20 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // La paginación vive en `/page/[page]` para que `/` (página 1) sea 100 % estática.
+  // Las URLs antiguas `/?page=N` redirigen (Next reenvía la query; ninguna ruta la lee) y
+  // `/page/1` es siempre `/`.
+  async redirects() {
+    return [
+      {source: '/page/1', destination: '/', permanent: true},
+      {
+        source: '/',
+        has: [{type: 'query', key: 'page', value: '(?<page>\\d+)'}],
+        destination: '/page/:page',
+        permanent: true,
+      },
+    ]
+  },
   images: {
     unoptimized: false,
     remotePatterns: [
