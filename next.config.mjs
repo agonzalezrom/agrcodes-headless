@@ -36,6 +36,11 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
+        hostname: 'agrcodes.poplycloud.com',
+      },
+      // WordPress anterior: se puede quitar cuando producción ya lea del dominio nuevo.
+      {
+        protocol: 'https',
         hostname: 'poply.org',
       },
       {
