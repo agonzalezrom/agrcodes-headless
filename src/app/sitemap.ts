@@ -28,6 +28,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily' as const,
       priority: 1,
     },
+    {url: `${baseUrl}/tests/personality`, changeFrequency: 'monthly' as const, priority: 0.7},
+    {url: `${baseUrl}/tests/personality/ciencia`, changeFrequency: 'yearly' as const, priority: 0.4},
   ]
 
   return [...staticUrls, ...postUrls]

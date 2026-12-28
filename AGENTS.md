@@ -62,6 +62,8 @@ src/app/page.tsx                 # Home: HomeShell + page 1 of PostsList, fully 
 src/app/page/[page]/page.tsx     # Index pages 2..N: params behind Suspense; /page/1 redirects to /
 src/components/home-shell.tsx    # Index header (palette + theme), hero, footer; POSTS_PER_PAGE
 src/app/posts/[slug]/page.tsx    # Post: nav in the shell, PostContent behind Suspense + PostSkeleton
+src/app/tests/personality/       # Test, shared results (params behind Suspense) and /ciencia
+src/lib/personality/             # Items, norms, scoring, share links, flyers. Never reorder ITEMS: saved tests index into it
 src/app/feed.xml/route.ts        # RSS, request-time via connection()
 src/app/sitemap.ts               # Prerendered from getPostsMeta() (real WordPress dates)
 src/components/posts-list.tsx    # Grid by year, PostCard with the morph-participating <Link prefetch>
