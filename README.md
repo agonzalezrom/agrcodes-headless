@@ -57,6 +57,8 @@ Open [http://localhost:3000](http://localhost:3000).
 | `NEXT_PUBLIC_BASE_URL` | yes | Public URL of the frontend, used for canonical/OG/sitemap |
 | `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | yes | reCAPTCHA v3 site key (client) |
 | `RECAPTCHA_SECRET_KEY` | yes | reCAPTCHA v3 secret (server-only) |
+| `OPENROUTER_API_KEY` | optional | AI illustration for the personality test flyer; also needs both reCAPTCHA keys |
+| `OPENROUTER_IMAGE_MODEL` | optional | OpenRouter image model; defaults to `openai/gpt-image-2.6-sunburst` |
 | `NEXT_PUBLIC_NEWSLETTER_CLIENT_KEY` | optional | Newsletter plugin client key |
 | `NEXT_PUBLIC_NEWSLETTER_SECRET_KEY` | optional | Newsletter plugin secret key |
 
@@ -97,6 +99,8 @@ src/
 │   ├── feed.xml/                  # RSS 2.0 feed
 │   ├── page/[page]/               # Index pages 2..N (page 1 lives at /, fully static)
 │   ├── posts/[slug]/              # Post detail with TOC + reading progress
+│   ├── tests/personality/         # Personality test, shared results (r/[id]) and its methodology (ciencia)
+│   ├── api/tests/personality/art/ # GET: AI illustration for the story flyer (OpenRouter, CDN-cached)
 │   ├── globals.css                # Tailwind v4 tokens, prose rules, code blocks, view transitions
 │   ├── layout.tsx                 # Geist font wiring, no-flash theme script, metadata
 │   ├── page.tsx                   # Home: HomeShell + first page of posts
@@ -115,6 +119,7 @@ src/
 │   ├── table-of-contents.tsx      # Sticky sidebar with IntersectionObserver scroll-spy
 │   └── theme-toggle.tsx           # startViewTransition circular reveal
 ├── lib/
+│   ├── personality/               # Items, norms, scoring, share links and canvas flyers
 │   ├── utils.ts                   # slugify, decodeEntities, extractAndInjectHeadings, …
 │   └── wordpress.ts               # REST client + getAdjacentPosts
 └── types/wordpress.d.ts           # API + Post type definitions
@@ -154,6 +159,8 @@ Type scale uses Geist with negative tracking on headings (`-0.022em`), prose at 
 - **Cover fallback**: `lib/utils.ts:hashToUnit` maps the slug to a deterministic float in `[0,1)`; `cover.tsx` derives four HSL hues from that and composes a 4-corner radial-gradient mesh — no images, but every post gets a unique, stable look.
 - **Code block copy fidelity**: `processWordPressContent` encodes newlines in the `data-code` attribute as `&#10;` so they survive `minifyHtml`'s `\s{2,}` collapse. The browser re-decodes when `getAttribute` is called, so the clipboard receives properly line-broken code.
 - **No-flash theme**: A tiny synchronous script runs in `<head>` before paint, applying `.dark` to `html` based on `localStorage` (or `prefers-color-scheme` as fallback), so dark-mode users never see a white frame.
+- **Personality test without a database**: answers live in `localStorage`; a shared result is encoded in its URL (`lib/personality/share.ts`: version letter + two base-36 digits per trait + optional name) and re-scored on the server. Norms in `lib/personality/norms.json` come from 117,294 adults in Johnson's open IPIP-NEO data.
+- **Story flyers**: `lib/personality/flyer.ts` draws 1080×1920 cartoons on a canvas, so the preview is the file that gets shared. The AI version only paints the scene; name, scores and link are always drawn by the site. The model receives five low/medium/high levels and a scene from a fixed list, which caps the possible images at 1,215.
 - **View Transitions API**: Theme toggle wraps the className swap in `document.startViewTransition` and animates a circular clip-path from the click coordinates, falling back gracefully on unsupported browsers.
 - **Caching & prefetching**: `cacheComponents` + `partialPrefetching` are on. Every WordPress fetcher in `lib/wordpress.ts` is a `use cache` function with a `cacheLife` profile from `next.config.mjs` (`posts` 5 min, `post` 1 min, `slugs` 1 h — the old ISR intervals) and `cacheTag`s (`wp-posts`, `wp-post:<slug>`) ready for on-demand `revalidateTag`. `/` reads no URL data (pagination lives at `/page/[page]`, old `/?page=N` links redirect), so the whole index — list included — is prerendered and served from the CDN; `params` is awaited inside `<Suspense>` on the other routes so each ships a static App Shell. Links to param-dependent pages that take part in shared-element morphs (post cards, prev/next, palette results, pagination) use `prefetch={true}` so the destination content is already in the client cache when the navigation commits — that is what lets the `title-`/`meta-` morphs find their pair.
 
