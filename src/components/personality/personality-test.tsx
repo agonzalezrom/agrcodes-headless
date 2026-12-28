@@ -3,11 +3,13 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import Link from 'next/link'
 import {AnswerSky} from './answer-sky'
+import {CharacterCard} from './character-card'
 import {Comparison} from './comparison'
 import {ProfileView} from './profile-view'
 import {StoryStudio} from './story-studio'
 import {Bar, Button, Eyebrow, Section} from './ui'
-import {ANSWERS, FACETS, standoutPhrase, TRAITS} from '@/lib/personality/copy'
+import {matchCharacter} from '@/lib/personality/characters'
+import {ANSWERS, FACETS, TRAITS} from '@/lib/personality/copy'
 import {ITEM_ORDER, ITEMS, SHORT_LENGTH} from '@/lib/personality/items'
 import {facetPercentiles, longestRun, profileFromMeans, traitMeans, type Answer, type Group} from '@/lib/personality/score'
 import {decodeResult, encodeMeans, TEST_PATH} from '@/lib/personality/share'
@@ -192,7 +194,7 @@ function Quiz({test, total, setTest, onStart}: QuizProps) {
 function Guess({onGuess}: {onGuess: (trait: number) => void}) {
     return (
         <section className="mx-auto max-w-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
-            <Eyebrow className="mb-3">Antes de ver tu cielo</Eyebrow>
+            <Eyebrow className="mb-3">Antes de ver tu personaje</Eyebrow>
             <h2 className="text-2xl md:text-3xl font-semibold tracking-tight leading-tight mb-6">
                 ¿Cuál crees que es tu rasgo más alto?
             </h2>
@@ -235,6 +237,7 @@ function OwnResult({test, update, artEnabled, onLeave}: OwnResultProps) {
         [test.answers, mode],
     )
     const profile = useMemo(() => profileFromMeans(means, mode), [means, mode])
+    const match = useMemo(() => matchCharacter(profile.percentiles), [profile])
     const compared = useMemo(() => profileFromMeans(means, mode, group), [means, mode, group])
     const facets = useMemo(() => (mode === 'full' ? facetPercentiles(test.answers, group) : null), [test.answers, mode, group])
     const friend = friendId ? decodeResult(friendId) : null
@@ -256,10 +259,7 @@ function OwnResult({test, update, artEnabled, onLeave}: OwnResultProps) {
                         : `diste la misma respuesta ${run} veces seguidas, algo que casi nadie hace.`}
                 </p>
             )}
-            <Eyebrow className="mb-3">Tu constelación</Eyebrow>
-            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight leading-[1.1] mb-3 max-w-2xl text-balance">
-                {standoutPhrase(profile.percentiles)}
-            </h2>
+            <CharacterCard match={match} mode={mode} eyebrow="Tu personaje" heading="h2"/>
             {test.guess !== null && (
                 <p className="text-muted-foreground mb-6 max-w-[62ch]">
                     {guessedRight
@@ -288,10 +288,12 @@ function OwnResult({test, update, artEnabled, onLeave}: OwnResultProps) {
 
             <StoryStudio
                 profile={profile}
-                phrase={standoutPhrase(profile.percentiles)}
+                match={match}
                 name={test.name}
                 onNameChange={(name) => update({name})}
                 artEnabled={artEnabled}
+                verified={test.verified}
+                onVerifiedChange={(verified) => update({verified})}
             />
 
             <Section title="Compárate">
@@ -382,7 +384,7 @@ function OwnResult({test, update, artEnabled, onLeave}: OwnResultProps) {
                             setConfirming(true)
                             return
                         }
-                        update({...EMPTY_TEST, name: test.name})
+                        update({...EMPTY_TEST, name: test.name, verified: test.verified})
                         onLeave()
                     }}
                 >

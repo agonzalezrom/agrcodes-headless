@@ -16,10 +16,12 @@ export interface StoredTest {
   /** Rasgo que la persona creyó tener más alto, antes de ver el resultado. */
   guess: number | null
   name: string
+  /** El correo ya se verificó aquí. Solo decide qué mostrar: quien autoriza es la cookie firmada. */
+  verified: boolean
 }
 
 export const EMPTY_TEST: StoredTest = {
-  answers: {}, index: 0, elapsed: 0, extended: false, finished: false, guess: null, name: '',
+  answers: {}, index: 0, elapsed: 0, extended: false, finished: false, guess: null, name: '', verified: false,
 }
 
 function read<T>(key: string): T | null {

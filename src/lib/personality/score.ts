@@ -173,3 +173,5 @@ export function combinations(mode: Mode = 'full'): { above: boolean[]; frequency
 
 export const RELIABILITY = {short: norms.short.alpha, full: norms.full.alpha}
 export const TYPE_SHARES = norms.full.nearestShare
+/** % de adultos a quienes les toca cada personaje, en el orden de `CHARACTERS`. */
+export const characterShare = (mode: Mode, index: number) => norms[mode].characterShare[index]

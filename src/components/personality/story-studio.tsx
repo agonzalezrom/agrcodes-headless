@@ -2,8 +2,10 @@
 
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {useGoogleReCaptcha} from 'react-google-recaptcha-v3'
+import {EmailGate} from './email-gate'
 import {Button, Section} from './ui'
-import {ART_RECAPTCHA_ACTION, ART_SCENES, traitLevels, type ArtScene} from '@/lib/personality/copy'
+import type {CharacterMatch} from '@/lib/personality/characters'
+import {ART_RECAPTCHA_ACTION} from '@/lib/personality/copy'
 import {drawFlyer, FLYER_HEIGHT, FLYER_STYLES, FLYER_WIDTH, type FlyerData, type FlyerStyle} from '@/lib/personality/flyer'
 import {cleanName, NAME_MAX_LENGTH, resultId, TEST_PATH} from '@/lib/personality/share'
 import type {Profile} from '@/lib/personality/score'
@@ -11,27 +13,29 @@ import {cn} from '@/lib/utils'
 
 const SITE = (process.env.NEXT_PUBLIC_BASE_URL || 'https://agrcodes.com').replace(/^https?:\/\//, '').replace(/\/$/, '')
 const THUMB_SCALE = 0.2
-const ART_STYLE = {id: 'ia', name: 'Con IA', about: 'Una caricatura hecha por IA según tu perfil. Elige la escena.'} as const
+const ART_STYLE = {id: 'ia', name: 'Con IA', about: 'Tu personaje en una caricatura hecha por IA. Pide nombre y correo verificado.'} as const
 
 interface StoryStudioProps {
     profile: Profile
-    phrase: string
+    match: CharacterMatch
     name: string
     onNameChange: (name: string) => void
-    /** La ilustración con IA solo aparece si el sitio tiene configurados OpenRouter y reCAPTCHA. */
+    /** La ilustración con IA solo aparece si el sitio tiene configurados sus servicios. */
     artEnabled: boolean
+    verified: boolean
+    onVerifiedChange: (verified: boolean) => void
 }
 
-export function StoryStudio({profile, phrase, name, onNameChange, artEnabled}: StoryStudioProps) {
-    const [style, setStyle] = useState<FlyerStyle>('constelacion')
+export function StoryStudio({profile, match, name, onNameChange, artEnabled, verified, onVerifiedChange}: StoryStudioProps) {
+    const [style, setStyle] = useState<FlyerStyle>('personaje')
     const [status, setStatus] = useState('')
-    const [scene, setScene] = useState<ArtScene>('luna')
-    const [art, setArt] = useState<Partial<Record<ArtScene, ImageBitmap>>>({})
+    const [art, setArt] = useState<ImageBitmap>()
     const [artStatus, setArtStatus] = useState<'idle' | 'loading' | 'error'>('idle')
     const {executeRecaptcha} = useGoogleReCaptcha()
     const styles = artEnabled ? [...FLYER_STYLES, ART_STYLE] : FLYER_STYLES
     const current = styles.find((s) => s.id === style)!
-    const needsArt = style === 'ia' && !art[scene]
+    const needsArt = style === 'ia' && !art
+    const needsEmail = style === 'ia' && !verified
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const thumbRefs = useRef<Partial<Record<FlyerStyle, HTMLCanvasElement | null>>>({})
     // El archivo se prepara antes del toque: iOS solo deja abrir la hoja de compartir si
@@ -41,8 +45,8 @@ export function StoryStudio({profile, phrase, name, onNameChange, artEnabled}: S
     const cleaned = cleanName(name).trim()
     const path = `${TEST_PATH}/r/${resultId(profile.means, profile.mode, cleaned)}`
     const data = useMemo<Omit<FlyerData, 'fonts'>>(
-        () => ({profile, name: cleaned, phrase, url: `${SITE}${TEST_PATH}`, art: art[scene]}),
-        [profile, cleaned, phrase, art, scene],
+        () => ({profile, match, name: cleaned, url: `${SITE}${TEST_PATH}`, art}),
+        [profile, match, cleaned, art],
     )
 
     useEffect(() => {
@@ -87,12 +91,17 @@ export function StoryStudio({profile, phrase, name, onNameChange, artEnabled}: S
         try {
             if (!executeRecaptcha) throw new Error('reCAPTCHA no disponible')
             const token = await executeRecaptcha(ART_RECAPTCHA_ACTION)
-            const response = await fetch(`/api/tests/personality/art/${scene}/${traitLevels(profile.percentiles)}`, {
+            const response = await fetch(`/api/tests/personality/art/${match.primary.slug}/${match.secondary.slug}`, {
                 headers: {'X-Recaptcha-Token': token},
             })
+            if (response.status === 401) {
+                // El pase venció o se borraron las cookies: hay que verificar otra vez.
+                onVerifiedChange(false)
+                setArtStatus('idle')
+                return
+            }
             if (!response.ok) throw new Error(String(response.status))
-            const bitmap = await createImageBitmap(await response.blob())
-            setArt((all) => ({...all, [scene]: bitmap}))
+            setArt(await createImageBitmap(await response.blob()))
             setArtStatus('idle')
         } catch {
             setArtStatus('error')
@@ -183,35 +192,24 @@ export function StoryStudio({profile, phrase, name, onNameChange, artEnabled}: S
                         ))}
                     </div>
                     <p className="text-sm text-muted-foreground">{current.about}</p>
-                    {style === 'ia' && (
-                        <div className="space-y-4 rounded-xl border border-border p-4">
-                            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Escena">
-                                {ART_SCENES.map(({id, name: label}) => (
-                                    <Button
-                                        key={id}
-                                        role="radio"
-                                        aria-checked={id === scene}
-                                        variant={id === scene ? 'solid' : 'outline'}
-                                        disabled={artStatus === 'loading'}
-                                        onClick={() => setScene(id)}
-                                    >
-                                        {label}
-                                    </Button>
-                                ))}
-                            </div>
-                            {needsArt && (
-                                <Button variant="solid" className="w-full" disabled={artStatus === 'loading'} onClick={() => void createArt()}>
-                                    {artStatus === 'loading' ? 'Dibujando tu universo…' : 'Crear mi caricatura'}
-                                </Button>
-                            )}
+                    {needsEmail && (
+                        <div className="rounded-xl border border-border p-4">
+                            <EmailGate name={name} onNameChange={onNameChange} onVerified={() => onVerifiedChange(true)}/>
+                        </div>
+                    )}
+                    {needsArt && verified && (
+                        <div className="space-y-3 rounded-xl border border-border p-4">
+                            <Button variant="solid" className="w-full" disabled={artStatus === 'loading'} onClick={() => void createArt()}>
+                                {artStatus === 'loading' ? 'Dibujando tu personaje…' : 'Crear mi caricatura'}
+                            </Button>
                             <p className="text-sm text-muted-foreground" aria-live="polite">
                                 {artStatus === 'loading' && 'Suele tardar entre 30 segundos y un minuto. Puedes seguir leyendo tu resultado.'}
                                 {artStatus === 'error' && 'No se pudo dibujar. Intenta de nuevo o usa otro diseño.'}
-                                {artStatus === 'idle' && 'La IA recibe si cada rasgo es bajo, medio o alto, y la escena. Nunca tu nombre ni tus respuestas.'}
+                                {artStatus === 'idle' && 'La IA solo recibe tu personaje. Nunca tu nombre, tu correo ni tus respuestas.'}
                             </p>
                         </div>
                     )}
-                    <label className="block text-sm">
+                    {!needsEmail && <label className="block text-sm">
                         <span className="block mb-1.5">Tu nombre en el flyer y en el enlace (opcional)</span>
                         <input
                             type="text"
@@ -221,7 +219,7 @@ export function StoryStudio({profile, phrase, name, onNameChange, artEnabled}: S
                             onChange={(e) => onNameChange(cleanName(e.target.value))}
                             className="w-full min-h-11 rounded-lg border border-border bg-background px-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
-                    </label>
+                    </label>}
                     <div className="flex flex-wrap gap-3">
                         <Button variant="solid" disabled={needsArt} onClick={() => void shareToInstagram()}>Compartir en Instagram</Button>
                         <Button disabled={needsArt} onClick={download}>Descargar</Button>
@@ -231,14 +229,14 @@ export function StoryStudio({profile, phrase, name, onNameChange, artEnabled}: S
                             Copiar enlace
                         </Button>
                         <Button
-                            onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Este es mi cielo. ¿Qué tanto se parece al tuyo? ${link()}`)}`, '_blank', 'noopener')}
+                            onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Me salió ${match.primary.name}, de la misma madera que ${match.primary.famous}. ¿Y a ti? ${link()}`)}`, '_blank', 'noopener')}
                         >
                             WhatsApp
                         </Button>
                     </div>
                     <p className="text-sm" aria-live="polite">{status}</p>
                     <p className="text-sm text-muted-foreground">
-                        Quien abra tu enlace verá tus cinco percentiles{cleaned ? ` y el nombre ${cleaned}` : ''}, y podrá
+                        Quien abra tu enlace verá tu personaje y tus cinco percentiles{cleaned ? ` y el nombre ${cleaned}` : ''}, y podrá
                         compararse contigo. El resultado va dentro del enlace; no se guarda en ningún servidor.{' '}
                         <a href={path} className="underline underline-offset-3 text-foreground">Ver cómo se ve</a>
                     </p>

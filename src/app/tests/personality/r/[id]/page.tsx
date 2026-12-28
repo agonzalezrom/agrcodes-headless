@@ -2,13 +2,13 @@ import {Suspense} from 'react'
 import type {Metadata} from 'next'
 import {notFound} from 'next/navigation'
 
+import {CharacterCard} from '@/components/personality/character-card'
 import {ProfileView} from '@/components/personality/profile-view'
 import {TestNav} from '@/components/personality/test-nav'
-import {Eyebrow} from '@/components/personality/ui'
 import {VisitorComparison} from '@/components/personality/visitor-comparison'
 import {SiteFooter} from '@/components/site-footer'
 import {Skeleton} from '@/components/skeleton'
-import {formatPercent, standoutPhrase} from '@/lib/personality/copy'
+import {matchCharacter} from '@/lib/personality/characters'
 import {decodeResult, TEST_PATH} from '@/lib/personality/share'
 
 interface ResultPageProps {
@@ -19,8 +19,9 @@ export async function generateMetadata({params}: ResultPageProps): Promise<Metad
     const result = decodeResult(decodeURIComponent((await params).id))
     if (!result) return {title: 'Resultado no encontrado'}
 
-    const title = result.name ? `El cielo de ${result.name}` : 'Una constelación de personalidad'
-    const description = `Solo ${formatPercent(result.profile.frequency)} de los adultos comparte esta combinación. ¿Qué tanto se parece a la tuya?`
+    const {primary} = matchCharacter(result.profile.percentiles)
+    const title = result.name ? `${result.name}: ${primary.name}` : primary.name
+    const description = `«${primary.phrase}» De la misma madera que ${primary.famous}. ¿Qué personaje eres tú?`
     return {
         title,
         description,
@@ -55,13 +56,12 @@ async function SharedResult({params}: ResultPageProps) {
     const {profile, name} = result
     return (
         <>
-            <header className="mb-8">
-                <Eyebrow className="mb-3">{name ? 'El cielo de' : 'Constelación compartida'}</Eyebrow>
-                <h1 className="text-3xl md:text-5xl font-semibold tracking-tight leading-[1.1] mb-4 break-words">
-                    {name || 'Alguien te mostró su cielo'}
-                </h1>
-                <p className="text-lg text-muted-foreground max-w-xl">«{standoutPhrase(profile.percentiles)}»</p>
-            </header>
+            <CharacterCard
+                match={matchCharacter(profile.percentiles)}
+                mode={profile.mode}
+                eyebrow={name ? `El personaje de ${name}` : 'Resultado compartido'}
+                heading="h1"
+            />
             <ProfileView profile={profile} of={name}/>
             <VisitorComparison id={id} profile={profile} name={name}/>
         </>

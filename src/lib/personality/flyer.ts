@@ -1,27 +1,30 @@
+import type {CharacterMatch} from './characters'
 import {TRAITS, formatPercent} from './copy'
+import {astronaut, circle, cream, CREAM, emblem, fade, INK, shape, stroke, type Context} from './drawing'
 import type {Profile} from './score'
 import {seededRandom} from './sky'
 
 /**
  * Flyers para historia (1080 × 1920) en estilo caricatura, dibujados en canvas: la vista previa ES
- * el archivo que se comparte. El contenido vive entre y = 250 y y = 1600, fuera de las zonas que
- * Instagram tapa con el perfil arriba y la barra de respuesta abajo.
+ * el archivo que se comparte. Cada personaje trae su emblema, su paleta y su frase, así que cada
+ * diseño sale distinto. El contenido importante vive entre y = 250 y y = 1600, fuera de las zonas
+ * que Instagram tapa con el perfil arriba y la barra de respuesta abajo.
  */
 export const FLYER_WIDTH = 1080
 export const FLYER_HEIGHT = 1920
 
 export const FLYER_STYLES = [
-  {id: 'constelacion', name: 'Constelación', about: 'Tus cinco rasgos como estrellas, vistos desde la Luna.'},
+  {id: 'personaje', name: 'Personaje', about: 'Tu emblema en la Luna y tus cinco rasgos como estrellas.'},
   {id: 'orbita', name: 'Órbita', about: 'Cinco planetas con cara: el tamaño y el gesto salen de tus percentiles.'},
-  {id: 'reflejo', name: 'Reflejo', about: 'Tu constelación sobre el agua, con una frase para ti.'},
+  {id: 'reflejo', name: 'Reflejo', about: 'Tu frase sobre un atardecer en calma.'},
 ] as const
 
 export type FlyerStyle = (typeof FLYER_STYLES)[number]['id'] | 'ia'
 
 export interface FlyerData {
   profile: Profile
+  match: CharacterMatch
   name: string
-  phrase: string
   /** Dirección del test sin protocolo, tal como se lee en el flyer. */
   url: string
   fonts: {sans: string; mono: string}
@@ -29,12 +32,7 @@ export interface FlyerData {
   art?: ImageBitmap
 }
 
-type Context = CanvasRenderingContext2D
 interface Point {x: number; y: number}
-
-const CREAM = '#f3e9c6'
-const INK = '#0b1020'
-const cream = (alpha: number) => `rgb(243 233 198 / ${alpha})`
 
 export function drawFlyer(ctx: Context, style: FlyerStyle, data: FlyerData): void {
   ctx.save()
@@ -42,30 +40,11 @@ export function drawFlyer(ctx: Context, style: FlyerStyle, data: FlyerData): voi
   ctx.textBaseline = 'alphabetic'
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  if (style === 'constelacion') drawConstellation(ctx, data)
+  if (style === 'personaje') drawCharacter(ctx, data)
   else if (style === 'orbita') drawOrbit(ctx, data)
   else if (style === 'reflejo') drawReflection(ctx, data)
   else drawArt(ctx, data)
   ctx.restore()
-}
-
-/* ---------- Trazo de caricatura ---------- */
-
-/** Rellena una figura plana y le pone contorno grueso. */
-function shape(ctx: Context, fill: string, draw: () => void, outline = 9): void {
-  ctx.beginPath()
-  draw()
-  ctx.fillStyle = fill
-  ctx.fill()
-  if (!outline) return
-  ctx.strokeStyle = INK
-  ctx.lineWidth = outline
-  ctx.stroke()
-}
-
-const circle = (ctx: Context, x: number, y: number, r: number) => {
-  ctx.moveTo(x + r, y)
-  ctx.arc(x, y, r, 0, Math.PI * 2)
 }
 
 /** Estrella de cuatro puntas redondeada, con contorno para que resalte sobre cualquier cielo. */
@@ -103,56 +82,6 @@ function sprinkle(ctx: Context, seed: string, count: number, maxY: number): void
     }
     ctx.fill()
   }
-}
-
-/** Astronauta sentado de espaldas, mirando hacia arriba. (x, y) es donde se sienta. */
-function astronaut(ctx: Context, x: number, y: number, scale: number): void {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(scale, scale)
-  // Piernas y brazos
-  shape(ctx, '#d6dcec', () => ctx.roundRect(-112, -46, 100, 58, 28))
-  shape(ctx, '#d6dcec', () => ctx.roundRect(12, -46, 100, 58, 28))
-  shape(ctx, '#eef1fa', () => {
-    ctx.moveTo(-70, -170)
-    ctx.bezierCurveTo(-150, -140, -160, -50, -138, -8)
-    ctx.bezierCurveTo(-118, 8, -96, -4, -96, -24)
-    ctx.bezierCurveTo(-104, -70, -84, -100, -56, -112)
-    ctx.closePath()
-  })
-  shape(ctx, '#eef1fa', () => {
-    ctx.moveTo(70, -170)
-    ctx.bezierCurveTo(150, -140, 160, -50, 138, -8)
-    ctx.bezierCurveTo(118, 8, 96, -4, 96, -24)
-    ctx.bezierCurveTo(104, -70, 84, -100, 56, -112)
-    ctx.closePath()
-  })
-  // Torso y mochila
-  shape(ctx, '#eef1fa', () => ctx.roundRect(-88, -190, 176, 192, 62))
-  shape(ctx, '#e8694a', () => ctx.roundRect(-66, -178, 132, 146, 30))
-  shape(ctx, '#ffb09a', () => ctx.roundRect(-42, -152, 84, 20, 10), 0)
-  shape(ctx, '#ffd866', () => circle(ctx, -26, -76, 12), 6)
-  shape(ctx, '#7cc7d9', () => circle(ctx, 26, -76, 12), 6)
-  // Casco con antena
-  ctx.beginPath()
-  ctx.moveTo(78, -342)
-  ctx.lineTo(112, -404)
-  ctx.strokeStyle = INK
-  ctx.lineWidth = 9
-  ctx.stroke()
-  shape(ctx, '#e8694a', () => circle(ctx, 115, -410, 15), 8)
-  shape(ctx, '#ffffff', () => circle(ctx, 0, -280, 116))
-  shape(ctx, '#d6dcec', () => {
-    ctx.arc(0, -280, 111, 0.15, Math.PI - 0.15)
-    ctx.quadraticCurveTo(0, -205, 110, -263)
-  }, 0)
-  shape(ctx, '#e8694a', () => ctx.roundRect(-20, -396, 40, 96, 18), 7)
-  ctx.beginPath()
-  ctx.arc(0, -280, 84, Math.PI * 1.12, Math.PI * 1.36)
-  ctx.strokeStyle = '#eef6ff'
-  ctx.lineWidth = 14
-  ctx.stroke()
-  ctx.restore()
 }
 
 /* ---------- Datos y texto ---------- */
@@ -220,38 +149,46 @@ function wrapText(ctx: Context, text: string, y: number, maxWidth: number, lineH
   return y + (lines.length - 1) * lineHeight
 }
 
-/** Título con el nombre; sin nombre se queda en primera persona. */
-function heading(ctx: Context, data: FlyerData, prefix: string, alone: string): void {
+/** Personaje, de quién es y con qué famoso lo comparte. */
+function heading(ctx: Context, {match, name, fonts}: FlyerData): void {
   ctx.textAlign = 'center'
-  ctx.fillStyle = cream(0.9)
-  ctx.font = `500 42px ${data.fonts.sans}`
-  if (data.name) ctx.fillText(prefix, 540, 300)
+  ctx.fillStyle = cream(0.92)
+  fitText(ctx, name ? `El personaje de ${name}` : 'Mi personaje', 284, 900, 42, 500, fonts.sans)
   ctx.fillStyle = CREAM
   ctx.letterSpacing = '-3px'
-  fitText(ctx, data.name || alone, data.name ? 412 : 380, 900, 120, 800, data.fonts.sans)
+  fitText(ctx, match.primary.name, 394, 920, 118, 800, fonts.sans)
   ctx.letterSpacing = '0px'
+  ctx.fillStyle = match.primary.palette.accent
+  fitText(ctx, `De la misma madera que ${match.primary.famous}`, 456, 900, 38, 600, fonts.sans)
 }
 
-/** Rareza y llamado final. La pastilla marca dónde va el sticker de enlace de Instagram. */
-function footer(ctx: Context, data: FlyerData, y: number, color = CREAM): void {
+const quote = (data: FlyerData) => `«${data.match.primary.phrase}»`
+const rarity = (data: FlyerData) => `Solo ${formatPercent(data.profile.frequency)} comparte mi combinación`
+
+/** Cierre: una línea, la pastilla que marca dónde va el sticker de enlace, y un dato menor. */
+function footer(ctx: Context, data: FlyerData, y: number, line: string, small: string, color = CREAM): void {
   ctx.textAlign = 'center'
   ctx.fillStyle = color
-  fitText(ctx, `Solo ${formatPercent(data.profile.frequency)} comparte mi combinación`, y, 900, 48, 700, data.fonts.sans)
+  fitText(ctx, line, y, 940, 52, 700, data.fonts.sans)
   ctx.font = `600 36px ${data.fonts.mono}`
   const width = ctx.measureText(data.url).width + 92
-  shape(ctx, '#ffd866', () => ctx.roundRect(540 - width / 2, y + 36, width, 92, 46), 8)
+  shape(ctx, data.match.primary.palette.accent, () => ctx.roundRect(540 - width / 2, y + 34, width, 90, 45), 8)
   ctx.fillStyle = INK
-  ctx.fillText(data.url, 540, y + 94)
+  ctx.fillText(data.url, 540, y + 91)
+  ctx.fillStyle = color
+  ctx.font = `500 29px ${data.fonts.sans}`
+  ctx.fillText(small, 540, y + 172)
 }
 
-/* ---------- 1. Constelación ---------- */
+/* ---------- 1. Personaje ---------- */
 
-function drawConstellation(ctx: Context, data: FlyerData): void {
-  ctx.fillStyle = '#16234a'
+function drawCharacter(ctx: Context, data: FlyerData): void {
+  const {palette, slug} = data.match.primary
+  ctx.fillStyle = palette.sky[0]
   ctx.fillRect(0, 0, FLYER_WIDTH, FLYER_HEIGHT)
-  shape(ctx, '#1d2d5c', () => circle(ctx, 540, 1180, 860), 0)
-  shape(ctx, '#263a70', () => circle(ctx, 540, 1230, 620), 0)
-  sprinkle(ctx, `constelacion${data.profile.means.join()}`, 90, 1250)
+  shape(ctx, palette.sky[1], () => circle(ctx, 540, 1180, 860), 0)
+  shape(ctx, palette.sky[2], () => circle(ctx, 540, 1230, 620), 0)
+  sprinkle(ctx, `personaje${data.profile.means.join()}`, 90, 1250)
 
   // Luna
   shape(ctx, '#e4d9b2', () => {
@@ -261,14 +198,15 @@ function drawConstellation(ctx: Context, data: FlyerData): void {
     ctx.lineTo(-40, 1960)
     ctx.closePath()
   }, 10)
-  ;[[66, 1560, 50, 16], [1012, 1548, 58, 18], [230, 1760, 110, 30], [820, 1800, 130, 34], [520, 1700, 60, 17]].forEach(([x, y, rx, ry]) => {
+  ;[[66, 1580, 50, 16], [1012, 1566, 58, 18], [230, 1790, 110, 30], [820, 1820, 130, 34], [520, 1750, 60, 17]].forEach(([x, y, rx, ry]) => {
     shape(ctx, '#c9bc8f', () => ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2), 7)
   })
-  astronaut(ctx, 540, 1372, 0.92)
+  astronaut(ctx, 300, 1382, 0.62)
+  emblem(ctx, slug, 670, 1384, 1.22)
 
-  constellation(ctx, data, profilePoints(data.profile, 605, 235), 44)
-  heading(ctx, data, 'El cielo de', 'Este es mi cielo')
-  footer(ctx, data, 1466, INK)
+  constellation(ctx, data, profilePoints(data.profile, 648, 140), 38)
+  heading(ctx, data)
+  footer(ctx, data, 1476, quote(data), rarity(data), INK)
 }
 
 /* ---------- 2. Órbita ---------- */
@@ -291,26 +229,20 @@ function face(ctx: Context, trait: number, isHigh: boolean, x: number, y: number
     shape(ctx, '#ffffff', () => circle(ctx, x + side * r * 0.32, y - r * 0.12, r * size), r * 0.07)
     shape(ctx, INK, () => circle(ctx, x + side * r * 0.32 + dx * r, y - r * 0.12, r * size * pupil), 0)
   }
-  const stroke = (draw: () => void, width = 0.09) => {
-    ctx.beginPath()
-    draw()
-    ctx.strokeStyle = INK
-    ctx.lineWidth = r * width
-    ctx.stroke()
-  }
+  const line = (draw: () => void, width = 0.09) => stroke(ctx, INK, r * width, draw)
   const smile = (width: number, depth: number) =>
-    stroke(() => {
+    line(() => {
       ctx.moveTo(x - r * width, y + r * 0.3)
       ctx.quadraticCurveTo(x, y + r * (0.3 + depth), x + r * width, y + r * 0.3)
     })
   const closedEyes = () =>
     ([-1, 1] as const).forEach((side) =>
-      stroke(() => ctx.arc(x + side * r * 0.32, y - r * 0.14, r * 0.15, 0.1, Math.PI - 0.1)))
+      line(() => ctx.arc(x + side * r * 0.32, y - r * 0.14, r * 0.15, 0.1, Math.PI - 0.1)))
 
   if (trait === 0 && isHigh) {
     eye(-1, 0.21, 0.4)
     eye(1, 0.21, 0.4)
-    stroke(() => {
+    line(() => {
       ctx.moveTo(x - r * 0.56, y - r * 0.36)
       ctx.lineTo(x - r * 0.24, y - r * 0.5)
       ctx.moveTo(x + r * 0.56, y - r * 0.36)
@@ -342,7 +274,7 @@ function face(ctx: Context, trait: number, isHigh: boolean, x: number, y: number
   } else if (trait === 2) {
     eye(-1, 0.18)
     eye(1, 0.18)
-    stroke(() => {
+    line(() => {
       ctx.moveTo(x - r * 0.52, y - r * 0.18)
       ctx.lineTo(x - r * 0.12, y - r * 0.18)
       ctx.moveTo(x + r * 0.52, y - r * 0.18)
@@ -357,7 +289,7 @@ function face(ctx: Context, trait: number, isHigh: boolean, x: number, y: number
   } else if (trait === 3) {
     eye(-1, 0.18, 0.5, 0.08)
     eye(1, 0.18, 0.5, 0.08)
-    stroke(() => {
+    line(() => {
       ctx.moveTo(x - r * 0.54, y - r * 0.42)
       ctx.lineTo(x - r * 0.16, y - r * 0.32)
       ctx.moveTo(x - r * 0.16, y + r * 0.4)
@@ -366,7 +298,7 @@ function face(ctx: Context, trait: number, isHigh: boolean, x: number, y: number
   } else if (isHigh) {
     eye(-1, 0.13, 0.7)
     eye(1, 0.13, 0.7)
-    stroke(() => {
+    line(() => {
       ctx.roundRect(x - r * 0.58, y - r * 0.34, r * 0.5, r * 0.44, r * 0.12)
       ctx.roundRect(x + r * 0.08, y - r * 0.34, r * 0.5, r * 0.44, r * 0.12)
       ctx.moveTo(x - r * 0.08, y - r * 0.14)
@@ -375,7 +307,7 @@ function face(ctx: Context, trait: number, isHigh: boolean, x: number, y: number
     smile(0.2, 0.14)
   } else {
     eye(-1, 0.22)
-    stroke(() => {
+    line(() => {
       ctx.moveTo(x + r * 0.18, y - r * 0.2)
       ctx.lineTo(x + r * 0.4, y - r * 0.1)
       ctx.lineTo(x + r * 0.18, y)
@@ -386,44 +318,42 @@ function face(ctx: Context, trait: number, isHigh: boolean, x: number, y: number
 }
 
 function drawOrbit(ctx: Context, data: FlyerData): void {
-  ctx.fillStyle = '#251f4d'
-  ctx.fillRect(0, 0, FLYER_WIDTH, FLYER_HEIGHT)
+  const {palette, slug} = data.match.primary
+  const standout = Math.floor(data.match.index / 2)
   const cx = 540
-  const cy = 905
-  shape(ctx, '#2f2860', () => circle(ctx, cx, cy, 640), 0)
-  shape(ctx, '#3a3274', () => circle(ctx, cx, cy, 400), 0)
+  const cy = 926
+  ctx.fillStyle = palette.sky[0]
+  ctx.fillRect(0, 0, FLYER_WIDTH, FLYER_HEIGHT)
+  shape(ctx, palette.sky[1], () => circle(ctx, cx, cy, 640), 0)
+  shape(ctx, palette.sky[2], () => circle(ctx, cx, cy, 400), 0)
   sprinkle(ctx, `orbita${data.profile.means.join()}`, 130, FLYER_HEIGHT)
 
-  const orbits = [225, 285, 345, 395, 440]
-  ctx.strokeStyle = cream(0.5)
-  ctx.lineWidth = 4
+  const orbits = [225, 285, 345, 392, 440]
   ctx.setLineDash([3, 15])
-  orbits.forEach((orbit) => {
-    ctx.beginPath()
-    ctx.arc(cx, cy, orbit, 0, Math.PI * 2)
-    ctx.stroke()
-  })
+  orbits.forEach((orbit) => stroke(ctx, cream(0.5), 4, () => circle(ctx, cx, cy, orbit)))
   ctx.setLineDash([])
 
-  // Sol
+  // Sol con el emblema del personaje
   shape(ctx, '#ff9d3c', () => {
     for (let i = 0; i <= 28; i++) {
       const angle = (i / 28) * Math.PI * 2
-      const radius = i % 2 ? 76 : 100
+      const radius = i % 2 ? 106 : 130
       const point = [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] as const
       if (i) ctx.lineTo(...point)
       else ctx.moveTo(...point)
     }
     ctx.closePath()
   })
-  shape(ctx, '#ffd866', () => circle(ctx, cx, cy, 68), 8)
-  face(ctx, 3, true, cx, cy, 68)
+  shape(ctx, palette.sky[0], () => circle(ctx, cx, cy, 96), 8)
+  emblem(ctx, slug, cx, cy + 66, 0.44)
 
   data.profile.percentiles.forEach((percentile, i) => {
-    const r = 46 + percentile * 0.32
+    const r = 44 + percentile * 0.3
     const x = cx + Math.cos(PLANET_ANGLES[i]) * orbits[i]
     const y = cy + Math.sin(PLANET_ANGLES[i]) * orbits[i]
     const {base, shade} = PLANET_COLORS[i]
+    // El rasgo que define al personaje lleva un halo.
+    if (i === standout) shape(ctx, fade(palette.accent, 0.4), () => circle(ctx, x, y, r + 20), 0)
     shape(ctx, base, () => circle(ctx, x, y, r))
     ctx.save()
     ctx.beginPath()
@@ -443,48 +373,49 @@ function drawOrbit(ctx: Context, data: FlyerData): void {
     const tx = Math.max(130, Math.min(950, x))
     const text = (value: string, font: string, ty: number, color: string) => {
       ctx.font = font
-      ctx.strokeStyle = '#251f4d'
+      ctx.strokeStyle = palette.sky[0]
       ctx.lineWidth = 14
       ctx.strokeText(value, tx, ty)
       ctx.fillStyle = color
       ctx.fillText(value, tx, ty)
     }
     // El planeta más cercano al sol lleva la etiqueta arriba para no taparlo.
-    const labelY = i === 0 ? y - r - 60 : y + r + 42
+    const labelY = i === 0 ? y - r - 66 : y + r + 46
     text(TRAITS[i].name, `600 28px ${data.fonts.sans}`, labelY, CREAM)
-    text(String(Math.round(percentile)), `800 40px ${data.fonts.sans}`, labelY + 40, '#ffd866')
+    text(String(Math.round(percentile)), `800 40px ${data.fonts.sans}`, labelY + 38, '#ffd866')
   })
 
-  heading(ctx, data, 'El sistema de', 'Este es mi sistema')
-  footer(ctx, data, 1486)
+  heading(ctx, data)
+  footer(ctx, data, 1486, quote(data), rarity(data))
 }
 
 /* ---------- 3. Reflejo ---------- */
 
 function drawReflection(ctx: Context, data: FlyerData): void {
+  const {palette, slug, phrase, name: character, famous} = data.match.primary
   const horizon = 1130
   // Atardecer en bandas planas.
-  ctx.fillStyle = '#1b2559'
+  ctx.fillStyle = palette.sky[0]
   ctx.fillRect(0, 0, FLYER_WIDTH, horizon)
-  ;[['#33307a', 560], ['#6a4390', 800], ['#b75a86', 950], ['#f0896a', 1050]].forEach(([color, y]) => {
-    ctx.fillStyle = color as string
+  ;([[palette.sky[1], 560], [palette.sky[2], 800], ['#c9617f', 950], ['#f0896a', 1050]] as const).forEach(([color, y]) => {
+    ctx.fillStyle = color
     ctx.beginPath()
-    ctx.moveTo(0, y as number)
-    for (let x = 0; x <= FLYER_WIDTH; x += 90) ctx.quadraticCurveTo(x + 45, (y as number) + (((x / 90) % 2) ? 16 : -16), x + 90, y as number)
+    ctx.moveTo(0, y)
+    for (let x = 0; x <= FLYER_WIDTH; x += 90) ctx.quadraticCurveTo(x + 45, y + ((x / 90) % 2 ? 16 : -16), x + 90, y)
     ctx.lineTo(FLYER_WIDTH, horizon)
     ctx.lineTo(0, horizon)
     ctx.fill()
   })
   sprinkle(ctx, `reflejo${data.profile.means.join()}`, 80, 860)
-  shape(ctx, '#ffd866', () => ctx.arc(800, horizon, 92, Math.PI, 0), 9)
+  shape(ctx, '#ffd866', () => ctx.arc(836, horizon, 92, Math.PI, 0), 9)
 
-  const points = profilePoints(data.profile, 620, 170)
-  constellation(ctx, data, points, 36, false)
+  const points = profilePoints(data.profile, 668, 130)
+  constellation(ctx, data, points, 34, false)
 
   // Agua: el cielo invertido por franjas que se desfasan más cuanto más cerca del espectador.
   const depth = FLYER_HEIGHT - horizon
   const {a: sx, d: sy} = ctx.getTransform()
-  ctx.fillStyle = '#1b2559'
+  ctx.fillStyle = palette.sky[0]
   ctx.fillRect(0, horizon, FLYER_WIDTH, depth)
   for (let y = 0; y < depth; y += 3) {
     const from = horizon - (y + 3) * 1.9
@@ -493,58 +424,58 @@ function drawReflection(ctx: Context, data: FlyerData): void {
     ctx.drawImage(ctx.canvas, 0, from * sy, FLYER_WIDTH * sx, 5 * sy, wave - 24, horizon + y, FLYER_WIDTH + 48, 4)
   }
   const water = ctx.createLinearGradient(0, horizon, 0, FLYER_HEIGHT)
-  water.addColorStop(0, 'rgb(20 28 78 / 0.3)')
-  water.addColorStop(0.32, 'rgb(20 28 78 / 0.72)')
-  water.addColorStop(1, 'rgb(14 20 58 / 0.98)')
+  water.addColorStop(0, fade(palette.sky[0], 0.3))
+  water.addColorStop(0.32, fade(palette.sky[0], 0.74))
+  water.addColorStop(1, fade(palette.sky[0], 0.98))
   ctx.fillStyle = water
   ctx.fillRect(0, horizon, FLYER_WIDTH, depth)
   ctx.fillStyle = INK
   ctx.fillRect(0, horizon - 4, FLYER_WIDTH, 8)
-  ;[[90, 1215, 120], [860, 1200, 150], [720, 1330, 110], [180, 1345, 140]].forEach(([x, y, w]) => {
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.quadraticCurveTo(x + w / 4, y - 14, x + w / 2, y)
-    ctx.quadraticCurveTo(x + (w * 3) / 4, y + 14, x + w, y)
-    ctx.strokeStyle = cream(0.55)
-    ctx.lineWidth = 6
-    ctx.stroke()
-  })
+  ;[[60, 1225, 110], [880, 1205, 140], [740, 1330, 110], [180, 1345, 140]].forEach(([x, y, w]) =>
+    stroke(ctx, cream(0.55), 6, () => {
+      ctx.moveTo(x, y)
+      ctx.quadraticCurveTo(x + w / 4, y - 14, x + w / 2, y)
+      ctx.quadraticCurveTo(x + (w * 3) / 4, y + 14, x + w, y)
+    }))
 
-  // Barco de papel con su tripulante.
-  astronaut(ctx, 400, 1164, 0.5)
+  // Barco de papel con su tripulante y su emblema.
+  astronaut(ctx, 320, 1162, 0.44)
+  emblem(ctx, slug, 510, 1148, 0.56)
   shape(ctx, '#fff6dc', () => {
-    ctx.moveTo(236, 1138)
-    ctx.lineTo(564, 1138)
-    ctx.lineTo(500, 1236)
-    ctx.lineTo(300, 1236)
+    ctx.moveTo(176, 1138)
+    ctx.lineTo(664, 1138)
+    ctx.lineTo(590, 1242)
+    ctx.lineTo(250, 1242)
     ctx.closePath()
   })
   shape(ctx, '#dccf9f', () => {
-    ctx.moveTo(400, 1144)
-    ctx.lineTo(558, 1142)
-    ctx.lineTo(497, 1231)
+    ctx.moveTo(430, 1144)
+    ctx.lineTo(656, 1143)
+    ctx.lineTo(587, 1237)
     ctx.closePath()
   }, 0)
 
   // Las etiquetas van al final para que no se reflejen.
-  constellation(ctx, data, points, 36)
+  constellation(ctx, data, points, 34)
   ctx.textAlign = 'center'
   ctx.fillStyle = CREAM
   ctx.letterSpacing = '-1.5px'
-  ctx.font = `800 62px ${data.fonts.sans}`
-  const end = wrapText(ctx, data.phrase, 320, 920, 70)
+  ctx.font = `800 66px ${data.fonts.sans}`
+  const end = wrapText(ctx, phrase, 310, 900, 72)
   ctx.letterSpacing = '0px'
-  ctx.fillStyle = cream(0.9)
-  ctx.font = `500 38px ${data.fonts.sans}`
-  ctx.fillText(data.name ? `Reflejo de ${data.name}` : 'Mi reflejo', 540, end + 58)
-  footer(ctx, data, 1452)
+  ctx.fillStyle = cream(0.92)
+  fitText(ctx, data.name ? `${data.name} · ${character}` : character, end + 58, 900, 40, 600, data.fonts.sans)
+  ctx.fillStyle = palette.accent
+  fitText(ctx, `De la misma madera que ${famous}`, end + 104, 900, 34, 600, data.fonts.sans)
+  footer(ctx, data, 1450, rarity(data), '¿Cuál es tu personaje?')
 }
 
 /* ---------- 4. Ilustración con IA ---------- */
 
-/** La IA solo pinta la escena: nombre, datos y enlace se dibujan aquí para que siempre sean exactos. */
+/** La IA solo pinta la escena: textos, datos y enlace se dibujan aquí para que siempre sean exactos. */
 function drawArt(ctx: Context, data: FlyerData): void {
-  ctx.fillStyle = '#16234a'
+  const {palette, slug} = data.match.primary
+  ctx.fillStyle = palette.sky[0]
   ctx.fillRect(0, 0, FLYER_WIDTH, FLYER_HEIGHT)
   if (data.art) {
     const scale = Math.max(FLYER_WIDTH / data.art.width, FLYER_HEIGHT / data.art.height)
@@ -552,37 +483,33 @@ function drawArt(ctx: Context, data: FlyerData): void {
     const height = data.art.height * scale
     ctx.drawImage(data.art, (FLYER_WIDTH - width) / 2, (FLYER_HEIGHT - height) / 2, width, height)
   } else {
-    // Mientras no hay ilustración, la vista previa muestra al personaje esperando.
-    shape(ctx, '#1d2d5c', () => circle(ctx, 540, 880, 380), 0)
-    sprinkle(ctx, 'agrcodes', 90, 1300)
-    astronaut(ctx, 540, 1090, 1.1)
+    // Mientras no hay ilustración, la vista previa muestra el emblema.
+    shape(ctx, palette.sky[2], () => circle(ctx, 540, 890, 330), 0)
+    emblem(ctx, slug, 540, 1090, 1.4)
   }
-  const top = ctx.createLinearGradient(0, 0, 0, 620)
-  top.addColorStop(0, 'rgb(11 16 32 / 0.85)')
-  top.addColorStop(0.65, 'rgb(11 16 32 / 0.55)')
-  top.addColorStop(1, 'rgb(11 16 32 / 0)')
+  const top = ctx.createLinearGradient(0, 0, 0, 640)
+  top.addColorStop(0, fade(INK, 0.88))
+  top.addColorStop(0.7, fade(INK, 0.62))
+  top.addColorStop(1, fade(INK, 0))
   ctx.fillStyle = top
-  ctx.fillRect(0, 0, FLYER_WIDTH, 620)
-  const bottom = ctx.createLinearGradient(0, 1060, 0, FLYER_HEIGHT)
-  bottom.addColorStop(0, 'rgb(11 16 32 / 0)')
-  bottom.addColorStop(0.24, 'rgb(11 16 32 / 0.78)')
-  bottom.addColorStop(1, 'rgb(11 16 32 / 0.94)')
+  ctx.fillRect(0, 0, FLYER_WIDTH, 640)
+  const bottom = ctx.createLinearGradient(0, 1080, 0, FLYER_HEIGHT)
+  bottom.addColorStop(0, fade(INK, 0))
+  bottom.addColorStop(0.24, fade(INK, 0.8))
+  bottom.addColorStop(1, fade(INK, 0.95))
   ctx.fillStyle = bottom
-  ctx.fillRect(0, 1060, FLYER_WIDTH, 860)
+  ctx.fillRect(0, 1080, FLYER_WIDTH, 840)
 
-  heading(ctx, data, 'El universo de', 'Este es mi universo')
+  heading(ctx, data)
   data.profile.percentiles.forEach((percentile, i) => {
     const x = 140 + i * 200
     ctx.textAlign = 'center'
-    ctx.fillStyle = '#ffd866'
-    ctx.font = `800 66px ${data.fonts.sans}`
-    ctx.fillText(String(Math.round(percentile)), x, 1336)
+    ctx.fillStyle = palette.accent
+    ctx.font = `800 62px ${data.fonts.sans}`
+    ctx.fillText(String(Math.round(percentile)), x, 1348)
     ctx.fillStyle = CREAM
     ctx.font = `500 25px ${data.fonts.sans}`
-    ctx.fillText(TRAITS[i].name, x, 1376)
+    ctx.fillText(TRAITS[i].name, x, 1386)
   })
-  footer(ctx, data, 1456)
-  ctx.fillStyle = cream(0.7)
-  ctx.font = `400 24px ${data.fonts.sans}`
-  ctx.fillText('Ilustración generada con IA', 540, 1624)
+  footer(ctx, data, 1470, quote(data), 'Ilustración generada con IA')
 }

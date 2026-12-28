@@ -5,8 +5,9 @@ import {TestNav} from '@/components/personality/test-nav'
 import {Bar} from '@/components/personality/ui'
 import {SiteFooter} from '@/components/site-footer'
 import {TableOfContents} from '@/components/table-of-contents'
+import {CHARACTERS} from '@/lib/personality/characters'
 import {TRAITS, TYPES} from '@/lib/personality/copy'
-import {combinations, RELIABILITY, SAMPLE_SIZE, TYPE_SHARES} from '@/lib/personality/score'
+import {characterShare, combinations, RELIABILITY, SAMPLE_SIZE, TYPE_SHARES} from '@/lib/personality/score'
 import {TEST_PATH} from '@/lib/personality/share'
 import {cn} from '@/lib/utils'
 
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
 
 const HEADINGS = [
     {level: 2 as const, text: 'Los cinco rasgos', slug: 'rasgos'},
+    {level: 2 as const, text: 'Los diez personajes', slug: 'personajes'},
     {level: 2 as const, text: '¿Existen los tipos?', slug: 'tipos'},
     {level: 2 as const, text: 'Qué tan rara es cada combinación', slug: 'rareza'},
     {level: 2 as const, text: 'Cómo está hecho', slug: 'metodo'},
@@ -88,6 +90,27 @@ export default function SciencePage() {
                                     </ul>
                                 </div>
                             ))}
+
+                            <h2 id="personajes">Los diez personajes</h2>
+                            <p>
+                                Son una forma de contar tu resultado, no un tipo científico. Te toca el personaje del rasgo
+                                donde más te alejas de la mitad de la muestra, y el «con algo de» sale del segundo. Es más
+                                estable que una etiqueta de cinco letras: al partir el test de 120 en dos mitades, 53 % de los
+                                adultos conserva el mismo personaje, contra 39 % que conserva la misma combinación alto/bajo.
+                            </p>
+                            <p>
+                                El famoso es una afinidad que elegimos por un episodio documentado de su vida. Nadie le aplicó
+                                el test y todos murieron ya, porque asignarle personalidad a alguien vivo sería inventar. Las
+                                frases son de los personajes, no citas de ellos.
+                            </p>
+                            <ul>
+                                {CHARACTERS.map((character, i) => (
+                                    <li key={character.slug}>
+                                        <strong>{character.name}</strong> ({TRAITS[Math.floor(i / 2)].name.toLowerCase()} {i % 2 ? 'alto' : 'bajo'},{' '}
+                                        {characterShare('full', i).toFixed(1)} %): {character.famous}. {character.because}
+                                    </li>
+                                ))}
+                            </ul>
 
                             <h2 id="tipos">¿Existen los tipos?</h2>
                             <p>
@@ -214,7 +237,8 @@ export default function SciencePage() {
                             </p>
                             <p>
                                 <strong>No guarda tus respuestas.</strong> Se quedan en tu navegador. Si compartes, el enlace lleva
-                                tus cinco puntajes y el nombre que escribas.
+                                tus cinco puntajes y el nombre que escribas. El correo solo hace falta para la caricatura con
+                                IA: sirve para mandarte un código y no se guarda, salvo que te suscribas al blog.
                             </p>
 
                             <h2 id="fuentes">Fuentes</h2>

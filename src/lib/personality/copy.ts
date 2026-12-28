@@ -8,9 +8,6 @@ export interface TraitCopy {
   lowText: string
   midText: string
   highText: string
-  /** Frases para el flyer cuando este rasgo es el que más destaca. */
-  lowPhrase: string
-  highPhrase: string
 }
 
 export const TRAITS: TraitCopy[] = [
@@ -23,8 +20,6 @@ export const TRAITS: TraitCopy[] = [
     lowText: 'Te alteras poco y te recuperas rápido. El costo posible: subestimar riesgos o la angustia de otros.',
     midText: 'Te afecta lo que afectaría a casi cualquiera, sin vivir en alerta ni en calma permanente.',
     highText: 'Sientes el estrés antes y con más fuerza. Detectas amenazas pronto, pero te cuesta más soltarlas.',
-    lowPhrase: 'El ruido llega; el centro no se mueve.',
-    highPhrase: 'Siento la gravedad antes de ver el planeta.',
   },
   {
     name: 'Extraversión',
@@ -35,8 +30,6 @@ export const TRAITS: TraitCopy[] = [
     lowText: 'Prefieres pocos estímulos y grupos chicos. No es timidez: es menor necesidad de interacción.',
     midText: 'Disfrutas a la gente y también el silencio; manda la situación más que el rasgo.',
     highText: 'Buscas gente, acción y protagonismo. Contagias energía y puedes llenar espacios que otros querían usar.',
-    lowPhrase: 'También hay mundos enteros en silencio.',
-    highPhrase: 'Una estrella se entiende mejor en compañía.',
   },
   {
     name: 'Apertura',
@@ -47,8 +40,6 @@ export const TRAITS: TraitCopy[] = [
     lowText: 'Te inclinas por lo probado, práctico y conocido. Aportas pies en la tierra; el cambio te cuesta más.',
     midText: 'Aceptas lo nuevo cuando le ves sentido, sin buscarlo por sí mismo.',
     highText: 'Te atraen las ideas abstractas, la estética y el cambio. Generas opciones con facilidad y la rutina te pesa.',
-    lowPhrase: 'Conozco mi órbita, y por eso llego.',
-    highPhrase: 'Todo mapa me parece un borrador.',
   },
   {
     name: 'Amabilidad',
@@ -59,8 +50,6 @@ export const TRAITS: TraitCopy[] = [
     lowText: 'Defiendes tu postura y dudas de las intenciones ajenas. Útil al negociar; genera más fricción.',
     midText: 'Cooperas de entrada y pones límites si hace falta.',
     highText: 'Priorizas la armonía y el bienestar ajeno. Generas confianza y puede costarte decir que no.',
-    lowPhrase: 'Prefiero una verdad incómoda a una órbita prestada.',
-    highPhrase: 'Mi luz también sirve para que otros vean.',
   },
   {
     name: 'Responsabilidad',
@@ -71,8 +60,6 @@ export const TRAITS: TraitCopy[] = [
     lowText: 'Improvisas y te adaptas sin plan. Los pendientes largos o aburridos se te escapan más.',
     midText: 'Cumples lo importante y dejas algo de margen al desorden.',
     highText: 'Planeas, cumples y terminas. El riesgo es la rigidez o exigirte de más.',
-    lowPhrase: 'No todo viaje necesita plan de vuelo.',
-    highPhrase: 'El universo es caos; mi agenda no.',
   },
 ]
 
@@ -96,32 +83,12 @@ export const ANSWERS = [
   'Muy falso', 'Falso', 'Más falso que cierto', 'Más cierto que falso', 'Cierto', 'Muy cierto',
 ] as const
 
-/** Escenas entre las que se elige la ilustración con IA. */
-export const ART_SCENES = [
-  {id: 'luna', name: 'Luna'},
-  {id: 'oceano', name: 'Océano'},
-  {id: 'ciudad', name: 'Ciudad'},
-  {id: 'bosque', name: 'Bosque'},
-  {id: 'nave', name: 'Nave'},
-] as const
-export type ArtScene = (typeof ART_SCENES)[number]['id']
 export const ART_RECAPTCHA_ACTION = 'personality_art'
-
-export const isArtScene = (value: string): value is ArtScene => ART_SCENES.some(({id}) => id === value)
+export const EMAIL_RECAPTCHA_ACTION = 'personality_email'
 
 /** Índice del rasgo más alejado de la mitad: el que mejor distingue a la persona. */
 export function standoutTrait(percentiles: number[]): number {
   return percentiles.reduce((best, p, i) => (Math.abs(p - 50) > Math.abs(percentiles[best] - 50) ? i : best), 0)
-}
-
-export function standoutPhrase(percentiles: number[]): string {
-  const i = standoutTrait(percentiles)
-  return percentiles[i] > 50 ? TRAITS[i].highPhrase : TRAITS[i].lowPhrase
-}
-
-/** Un nivel por rasgo: b (bajo), m (medio) o a (alto). Es lo único del perfil que recibe la IA. */
-export function traitLevels(percentiles: number[]): string {
-  return percentiles.map((p) => (p <= 30 ? 'b' : p >= 70 ? 'a' : 'm')).join('')
 }
 
 /** 1 decimal como máximo, sin «.0». */

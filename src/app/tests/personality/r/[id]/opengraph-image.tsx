@@ -1,8 +1,8 @@
 import {OG_SIZE, skyImage} from '@/components/personality/og-sky'
-import {formatPercent} from '@/lib/personality/copy'
+import {matchCharacter} from '@/lib/personality/characters'
 import {decodeResult} from '@/lib/personality/share'
 
-export const alt = 'Constelación de personalidad'
+export const alt = 'Resultado del test de personalidad'
 export const size = OG_SIZE
 export const contentType = 'image/png'
 
@@ -11,10 +11,14 @@ export default async function Image({params}: {params: Promise<{id: string}>}) {
     if (!result) return new Response('No encontrado', {status: 404})
 
     const {profile, name} = result
+    const {primary} = matchCharacter(profile.percentiles)
     return skyImage({
         percentiles: profile.percentiles,
-        eyebrow: `Solo ${formatPercent(profile.frequency)} de los adultos comparte esta combinación`,
-        title: name ? `El cielo de ${name}` : 'Este es mi cielo',
-        footer: '¿Qué tanto se parece al tuyo? agrcodes.com/tests/personality',
+        eyebrow: name ? `El personaje de ${name}` : 'Mi personaje',
+        title: primary.name,
+        subtitle: `De la misma madera que ${primary.famous}`,
+        footer: '¿Cuál es el tuyo? agrcodes.com/tests/personality',
+        sky: primary.palette.sky,
+        accent: primary.palette.accent,
     })
 }

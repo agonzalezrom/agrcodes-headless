@@ -9,7 +9,7 @@ import {isArtEnabled} from '@/lib/personality/art'
 import {TEST_PATH} from '@/lib/personality/share'
 
 const title = 'Test de personalidad'
-const description = 'Sesenta preguntas sin opción neutral. Cada respuesta enciende una estrella; al final ves tu constelación y qué tan rara es.'
+const description = 'Sesenta preguntas sin opción neutral. Descubre cuál de diez personajes eres, con qué famoso lo compartes y qué tan rara es tu combinación.'
 
 export const metadata: Metadata = {
     title,
@@ -27,8 +27,8 @@ export default function PersonalityTestPage() {
                 <header className="mb-8 md:mb-10">
                     <Eyebrow className="mb-3">Test de personalidad</Eyebrow>
                     <h1 className="text-3xl md:text-5xl font-semibold tracking-tight leading-[1.1] mb-4 max-w-2xl text-balance">
-                        Dibuja tu constelación
-                        <span className="text-muted-foreground"> y descubre qué tan rara es.</span>
+                        ¿Qué personaje eres
+                        <span className="text-muted-foreground"> y con qué famoso lo compartes?</span>
                     </h1>
                     <p className="text-base text-muted-foreground max-w-xl">
                         60 preguntas, unos 6 minutos y ninguna respuesta neutral. Para mayores de 18.{' '}

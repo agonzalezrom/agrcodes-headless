@@ -17,6 +17,7 @@ interface ProfileViewProps {
     overlay?: {percentiles: number[]; label: string}
 }
 
+/** Constelación de los cinco rasgos, rareza y tipos. */
 export function ProfileView({profile, of, compared = profile, groupPicker, overlay}: ProfileViewProps) {
     const [selected, setSelected] = useState(() => standoutTrait(profile.percentiles))
     const {percentiles, low, high} = compared
